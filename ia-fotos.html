@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fotos + Órdenes (IA) · Verificador de Inventario</title>
+  <link rel="stylesheet" href="ia-fotos.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="back-link" href="index.html">← Excel / CSV</a>
+      <div class="title-wrap">
+        <h1>Fotos + Órdenes (IA)</h1>
+        <p class="subtitle">Lee fotos de Excel, designa órdenes y cruza con WhatsApp</p>
+      </div>
+      <button type="button" id="btnToggleConfig" class="btn btn-ghost btn-sm" aria-expanded="false">
+        ⚙ Conexión
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Panel de conexión Cloudflare Worker + PIN -->
+    <section id="configPanel" class="card config-panel hidden" aria-label="Configuración de conexión">
+      <div class="card-head">
+        <h2>Conexión privada (Cloudflare Worker)</h2>
+        <span id="connBadge" class="badge badge-neutral">Sin probar</span>
+      </div>
+      <p class="help-text">
+        Tu llave de Gemini queda oculta en Cloudflare. Aquí solo guardas el enlace de tu Worker y el PIN compartido en este dispositivo.
+      </p>
+      <div class="grid-2">
+        <label class="field">
+          <span>URL del Cloudflare Worker</span>
+          <input
+            type="url"
+            id="workerUrl"
+            placeholder="https://verificador-ia.tu-usuario.workers.dev"
+            autocomplete="off"
+          />
+        </label>
+        <label class="field">
+          <span>PIN de acceso</span>
+          <input
+            type="password"
+            id="appPin"
+            inputmode="numeric"
+            placeholder="Ej: 4829"
+            autocomplete="off"
+          />
+        </label>
+      </div>
+      <div class="grid-2">
+        <label class="field">
+          <span>Modelo Gemini</span>
+          <select id="modelSelect">
+            <option value="gemini-3.8-flash">Gemini 3.8 Flash (más preciso con fotos)</option>
+            <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (más rápido / más cuota)</option>
+          </select>
+        </label>
+        <label class="checkbox-field">
+          <input type="checkbox" id="rememberPin" checked />
+          <span>Recordar PIN en este dispositivo</span>
+        </label>
+      </div>
+      <div class="actions-row">
+        <button type="button" id="btnSaveConfig" class="btn btn-primary">Guardar</button>
+        <button type="button" id="btnTestConn" class="btn btn-secondary">Probar conexión (sin gastar IA)</button>
+        <button type="button" id="btnForgetPin" class="btn btn-ghost">Olvidar PIN</button>
+      </div>
+      <p id="configStatus" class="status-msg" role="status"></p>
+    </section>
+
+    <!-- Paso 1: Fotos -->
+    <section class="card">
+      <div class="card-head">
+        <h2>1. Fotos del Excel o capturas</h2>
+        <span id="photoCounter" class="badge badge-neutral">0 / 6 fotos</span>
+      </div>
+      <p class="help-text">
+        Se comprimen automáticamente en tu celular antes de enviarse para que suban rápido y consuman menos datos.
+      </p>
+      <div class="upload-actions">
+        <label class="btn btn-primary file-btn">
+          📷 Tomar foto
+          <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden />
+        </label>
+        <label class="btn btn-secondary file-btn">
+          🖼 Subir fotos
+          <input type="file" id="galleryInput" accept="image/*" multiple hidden />
+        </label>
+        <button type="button" id="btnClearPhotos" class="btn btn-ghost hidden">Limpiar fotos</button>
+      </div>
+      <div id="photoPreviewGrid" class="photo-grid" aria-live="polite"></div>
+      <p id="photoHint" class="mini-note"></p>
+    </section>
+
+    <!-- Paso 2: Designar orden -->
+    <section class="card">
+      <div class="card-head">
+        <h2>2. Designa tu orden</h2>
+      </div>
+      <div class="mode-switch" role="tablist" aria-label="Modo de análisis">
+        <button type="button" role="tab" id="modeExtract" class="mode-btn active" aria-selected="true">
+          Extraer tabla y cruzar
+        </button>
+        <button type="button" role="tab" id="modeFree" class="mode-btn" aria-selected="false">
+          Orden libre
+        </button>
+      </div>
+      <p id="modeDescription" class="help-text">
+        Convierte las fotos en una tabla editable para corregir cualquier número borroso y cruzarla con tu lista de WhatsApp.
+      </p>
+
+      <label class="field">
+        <span>Instrucción para la IA</span>
+        <textarea
+          id="orderInput"
+          rows="3"
+          placeholder="Ej: Extrae solo 23 - LEGGINS, toma el segundo cuadro de números (Col. F) y avisa si ves filtro activo."
+        ></textarea>
+      </label>
+
+      <div class="chips-wrap" aria-label="Atajos rápidos">
+        <span class="chips-label">Atajos:</span>
+        <button type="button" class="chip" data-order="Extrae todas las filas visibles con categoría, código/EAN, referencia, cantidad y descuento. Avisa si hay filtro activo.">Tabla completa</button>
+        <button type="button" class="chip" data-order="Toma únicamente el segundo cuadro de números (columna F) como cantidad principal y extrae código/EAN y referencia.">Columna F (2.º cuadro)</button>
+        <button type="button" class="chip" data-order="Extrae únicamente los ítems que muestren descuento del 30% o mayor y sepáralos por categoría.">Descuentos ≥ 30%</button>
+        <button type="button" class="chip" data-order="Agrupa las referencias visibles por categoría o sublínea y dime cuántas aparecen en cada una.">Agrupar por categoría</button>
+        <button type="button" class="chip" data-order="Redacta una lista clara y compacta lista para enviar por WhatsApp con código, referencia, cantidad y descuento.">Formato WhatsApp</button>
+      </div>
+
+      <div class="actions-row main-cta-row">
+        <button type="button" id="btnAnalyze" class="btn btn-accent btn-lg">
+          ✨ Analizar con IA
+        </button>
+        <button type="button" id="btnLoadDemo" class="btn btn-ghost">
+          Probar ejemplo (sin gastar IA)
+        </button>
+      </div>
+      <p id="analyzeStatus" class="status-msg" role="status"></p>
+      <div id="rateLimitBox" class="alert alert-warning hidden">
+        <span id="rateLimitMsg"></span>
+        <button type="button" id="btnRetryLite" class="btn btn-secondary btn-sm">
+          Reintentar con Flash-Lite
+        </button>
+      </div>
+    </section>
+
+    <!-- Resultado: Modo tabla editable -->
+    <section id="extractResultCard" class="card hidden">
+      <div class="card-head">
+        <h2>3. Tabla extraída (editable)</h2>
+        <div class="head-badges">
+          <span id="resultModelBadge" class="badge badge-neutral"></span>
+          <span id="rowCountBadge" class="badge badge-ok">0 filas</span>
+        </div>
+      </div>
+
+      <p id="extractSummary" class="summary-box"></p>
+      <div id="filterAlert" class="alert alert-danger hidden" role="alert"></div>
+      <div id="doubtAlert" class="alert alert-warning hidden" role="alert"></div>
+      <ul id="warningsList" class="warnings-list hidden"></ul>
+
+      <div class="table-actions">
+        <button type="button" id="btnAddRow" class="btn btn-secondary btn-sm">+ Agregar fila</button>
+        <button type="button" id="btnExportCsv" class="btn btn-secondary btn-sm">⬇ Descargar CSV (Excel)</button>
+        <button type="button" id="btnCopyTableText" class="btn btn-ghost btn-sm">Copiar tabla para WhatsApp</button>
+      </div>
+
+      <div class="table-wrap">
+        <table id="extractTable">
+          <thead>
+            <tr>
+              <th>Fila</th>
+              <th>Categoría</th>
+              <th>Código / EAN</th>
+              <th>Referencia</th>
+              <th>Cant.</th>
+              <th>Desc.</th>
+              <th>Nota / Duda</th>
+              <th>Acción</th>
+            </tr>
+          </thead>
+          <tbody id="extractTableBody"></tbody>
+        </table>
+      </div>
+      <p class="mini-note">
+        Las filas en amarillo fueron marcadas como dudosas por la IA (brillo, corte o número borroso). Toca cualquier celda para corregirla antes de cruzar.
+      </p>
+    </section>
+
+    <!-- Paso 4: Cruce contra lista de WhatsApp -->
+    <section id="crossCheckCard" class="card hidden">
+      <div class="card-head">
+        <h2>4. Cruzar con lista de WhatsApp</h2>
+      </div>
+      <p class="help-text">
+        Pega la lista de códigos o referencias (uno por línea). El cruce se hace en tu navegador sin gastar más cuota de IA y detecta duplicados y códigos parecidos.
+      </p>
+      <label class="field">
+        <span>Lista a verificar</span>
+        <textarea
+          id="whatsappListInput"
+          rows="5"
+          placeholder="7701234567890&#10;LEG-204&#10;7709998887776"
+        ></textarea>
+      </label>
+      <div class="actions-row">
+        <button type="button" id="btnRunCross" class="btn btn-primary">Cruzar ahora</button>
+        <button type="button" id="btnLoadDemoList" class="btn btn-ghost">Cargar lista de ejemplo</button>
+      </div>
+
+      <div id="crossResultsWrap" class="hidden">
+        <div id="crossAlerts" class="cross-alerts"></div>
+        <div class="result-tabs" role="tablist">
+          <button type="button" class="res-tab active" data-tab="found">Encontradas (<span id="countFound">0</span>)</button>
+          <button type="button" class="res-tab" data-tab="missing">No encontradas (<span id="countMissing">0</span>)</button>
+          <button type="button" class="res-tab" data-tab="review">Dudas / Parecidos (<span id="countReview">0</span>)</button>
+        </div>
+        <div id="crossTabContent" class="cross-list"></div>
+        <div class="actions-row">
+          <button type="button" id="btnCopyCrossWa" class="btn btn-accent">📋 Copiar resultado para WhatsApp</button>
+        </div>
+        <p id="copyFeedback" class="status-msg" role="status"></p>
+      </div>
+    </section>
+
+    <!-- Resultado: Modo orden libre -->
+    <section id="freeResultCard" class="card hidden">
+      <div class="card-head">
+        <h2>Respuesta de la IA</h2>
+        <span id="freeModelBadge" class="badge badge-neutral"></span>
+      </div>
+      <div id="freeWarningBanner" class="alert alert-warning hidden"></div>
+      <pre id="freeResultText" class="free-output"></pre>
+      <div class="actions-row">
+        <button type="button" id="btnCopyFree" class="btn btn-accent">📋 Copiar para WhatsApp</button>
+      </div>
+      <p id="freeCopyFeedback" class="status-msg" role="status"></p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>Verificador de Inventario · Módulo de fotos conectado a Cloudflare Worker privado. La API key nunca se sube a GitHub.</p>
+  </footer>
+
+  <script src="ia-fotos.js"></script>
+</body>
+</html>
