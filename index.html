@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Inventario">
+  <title>Verificador de Inventario</title>
+  <link rel="stylesheet" href="styles.css">
+  <!-- SheetJS para leer y exportar archivos Excel (.xlsx, .xls, .ods) localmente -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
+            <rect x="9" y="3" width="6" height="4" rx="1"/>
+            <path d="m9 14 2 2 4-4"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Verificador de Inventario</h1>
+          <p class="subtitle">Cruza listas de WhatsApp con tu Excel al instante</p>
+        </div>
+      </div>
+      <button type="button" id="btnOpenSettings" class="icon-btn" title="Ajustar columnas" aria-label="Ajustar columnas" disabled>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Pantalla 1: Base de inventario -->
+    <section class="card" aria-labelledby="heading-base">
+      <div class="card-header">
+        <span class="step-badge">1</span>
+        <h2 id="heading-base">Base de inventario (Excel o CSV)</h2>
+      </div>
+
+      <!-- Estado sin archivo -->
+      <div id="emptyFileState">
+        <label class="dropzone" id="dropzone" for="fileInput">
+          <input type="file" id="fileInput" accept=".xlsx,.xls,.xlsm,.csv,.tsv,.ods" hidden>
+          <div class="dropzone-icon" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+          </div>
+          <p class="dropzone-title">Sube el archivo del turno</p>
+          <p class="dropzone-hint">Toca para elegir o arrastra un <strong>.xlsx</strong> o <strong>.csv</strong></p>
+        </label>
+        <div class="sample-row">
+          <button type="button" id="btnLoadSample" class="link-btn">
+            Probar con datos de ejemplo (ficticios)
+          </button>
+        </div>
+      </div>
+
+      <!-- Estado con archivo cargado -->
+      <div id="loadedFileState" class="hidden">
+        <div class="file-summary">
+          <div class="file-info">
+            <div class="file-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <line x1="8" y1="13" x2="16" y2="13"/>
+                <line x1="8" y1="17" x2="16" y2="17"/>
+              </svg>
+            </div>
+            <div class="file-meta">
+              <strong id="fileNameDisplay" class="file-name">archivo.xlsx</strong>
+              <span id="fileStatsDisplay" class="file-stats">0 registros</span>
+            </div>
+          </div>
+          <div class="file-actions">
+            <label for="fileInputReplace" class="btn btn-outline btn-sm" role="button" tabindex="0">Cambiar</label>
+            <input type="file" id="fileInputReplace" accept=".xlsx,.xls,.xlsm,.csv,.tsv,.ods" hidden>
+            <button type="button" id="btnRemoveFile" class="btn btn-ghost btn-sm" title="Quitar archivo">Quitar</button>
+          </div>
+        </div>
+
+        <div id="sheetRow" class="field-inline hidden">
+          <label for="sheetSelect">Hoja:</label>
+          <select id="sheetSelect" class="select-input"></select>
+        </div>
+
+        <div id="filterAlertBanner" class="banner banner-amber hidden" role="status">
+          <span class="banner-icon" aria-hidden="true">⚠️</span>
+          <div class="banner-text">
+            <strong id="filterAlertTitle">Filtro activo detectado</strong>
+            <span id="filterAlertDesc"></span>
+          </div>
+        </div>
+
+        <div class="mapping-summary">
+          <span id="mappingSummaryText" class="muted-small"></span>
+          <button type="button" id="btnAdjustColumnsInline" class="link-btn link-btn-sm">Ajustar columnas</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pantalla 2: Lista de búsqueda y filtro -->
+    <section class="card" id="searchCard" aria-labelledby="heading-search">
+      <div class="card-header">
+        <span class="step-badge">2</span>
+        <h2 id="heading-search">Pega la lista de referencias</h2>
+      </div>
+
+      <div class="field-group">
+        <div class="label-row">
+          <label for="codesInput">Lista tal cual llega por WhatsApp</label>
+          <button type="button" id="btnClearInput" class="link-btn link-btn-sm hidden">Limpiar</button>
+        </div>
+        <textarea
+          id="codesInput"
+          class="textarea-input tabular"
+          rows="6"
+          placeholder="Ejemplo:&#10;Leggins:&#10;31230105&#10;31230109&#10;31230115&#10;..."
+          spellcheck="false"
+        ></textarea>
+        <div id="parseStatus" class="parse-status" aria-live="polite">
+          Pega uno o varios códigos (se ignoran títulos, espacios y viñetas).
+        </div>
+        <div id="duplicateWarning" class="inline-alert hidden" role="status"></div>
+      </div>
+
+      <div class="controls-grid">
+        <div class="field-group">
+          <div class="label-row">
+            <label for="categorySelect">Categoría</label>
+            <span id="suggestedCatBadge" class="pill-suggested hidden">Sugerida</span>
+          </div>
+          <select id="categorySelect" class="select-input" disabled>
+            <option value="__ALL__">Todas las categorías</option>
+          </select>
+        </div>
+
+        <div class="field-group" id="scopeGroup">
+          <label>Filas a revisar</label>
+          <div class="segmented" role="radiogroup" aria-label="Filas a revisar">
+            <button type="button" class="seg-btn active" data-scope="visible" aria-checked="true">Solo visibles</button>
+            <button type="button" class="seg-btn" data-scope="all" aria-checked="false">Todo el archivo</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="options-compact">
+        <label class="checkbox-label">
+          <input type="checkbox" id="chkAllowAlpha">
+          <span>Permitir códigos con letras</span>
+        </label>
+      </div>
+
+      <button type="button" id="btnSearch" class="btn btn-primary btn-block" disabled>
+        Cruzar referencias
+      </button>
+    </section>
+
+    <!-- Pantalla 3: Resultados -->
+    <section class="card hidden" id="resultsCard" aria-labelledby="heading-results">
+      <div class="results-top">
+        <div class="card-header" style="margin-bottom:0">
+          <span class="step-badge step-badge-done">3</span>
+          <h2 id="heading-results">Resultados</h2>
+        </div>
+        <button type="button" id="btnNewSearch" class="btn btn-outline btn-sm">Nueva búsqueda</button>
+      </div>
+
+      <p id="resultsContext" class="results-context"></p>
+
+      <!-- 3 tarjetas resumen -->
+      <div class="summary-grid" role="list">
+        <button type="button" class="stat-card stat-found" data-tab="found" role="listitem">
+          <span class="stat-number tabular" id="statFoundCount">0</span>
+          <span class="stat-label">Encontradas</span>
+          <span class="stat-sub" id="statFoundRows">0 filas</span>
+        </button>
+        <button type="button" class="stat-card stat-missing" data-tab="missing" role="listitem">
+          <span class="stat-number tabular" id="statMissingCount">0</span>
+          <span class="stat-label">No aparecen</span>
+          <span class="stat-sub" id="statMissingSub">únicas</span>
+        </button>
+        <button type="button" class="stat-card stat-alerts" data-tab="alerts" role="listitem">
+          <span class="stat-number tabular" id="statAlertsCount">0</span>
+          <span class="stat-label">Alertas</span>
+          <span class="stat-sub" id="statAlertsSub">revisar</span>
+        </button>
+      </div>
+
+      <!-- Pestañas -->
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="found" role="tab" aria-selected="true">
+          Encontradas <span class="tab-count" id="tabCountFound">0</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="missing" role="tab" aria-selected="false">
+          No aparecen <span class="tab-count" id="tabCountMissing">0</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="alerts" role="tab" aria-selected="false">
+          Alertas <span class="tab-count" id="tabCountAlerts">0</span>
+        </button>
+      </div>
+
+      <!-- Buscador interno -->
+      <div id="resultFilterRow" class="result-filter-row">
+        <input type="search" id="resultFilterInput" class="search-input tabular" placeholder="Filtrar código en resultados...">
+      </div>
+
+      <!-- Contenido de pestañas -->
+      <div id="tabPanelFound" class="tab-panel" role="tabpanel"></div>
+      <div id="tabPanelMissing" class="tab-panel hidden" role="tabpanel"></div>
+      <div id="tabPanelAlerts" class="tab-panel hidden" role="tabpanel"></div>
+
+      <!-- Opciones del mensaje para WhatsApp -->
+      <details class="copy-options">
+        <summary>Opciones del mensaje para WhatsApp</summary>
+        <div class="copy-options-grid">
+          <label class="checkbox-label">
+            <input type="checkbox" id="optIncludeDetails" checked>
+            <span>Incluir fila y descuento</span>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="optIncludeEan">
+            <span>Incluir código largo (EAN)</span>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="optIncludeLine">
+            <span>Incluir línea / sublínea</span>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="optIncludeAlerts" checked>
+            <span>Incluir alertas (duplicados, ocultas, parecidas)</span>
+          </label>
+        </div>
+        <pre id="whatsappPreview" class="whatsapp-preview tabular"></pre>
+      </details>
+
+      <!-- Barra de acciones -->
+      <div class="results-actions">
+        <button type="button" id="btnCopyWhatsapp" class="btn btn-primary btn-grow">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+          </svg>
+          Copiar para WhatsApp
+        </button>
+        <button type="button" id="btnExportExcel" class="btn btn-outline">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          Descargar
+        </button>
+      </div>
+    </section>
+
+    <footer class="app-footer">
+      Los archivos se procesan solo en este dispositivo. Nada se sube a ningún servidor.
+    </footer>
+  </main>
+
+  <!-- Barra inferior fija en móvil cuando hay resultados -->
+  <div id="stickyCopyBar" class="sticky-bar hidden">
+    <button type="button" id="btnCopySticky" class="btn btn-primary btn-block">
+      Copiar mensaje para WhatsApp
+    </button>
+  </div>
+
+  <!-- Modal: Ajustes de columnas -->
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="settingsTitle">Ajustar columnas del archivo</h3>
+        <button type="button" id="btnCloseSettings" class="icon-btn" aria-label="Cerrar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <label class="checkbox-label" style="margin-bottom:14px">
+          <input type="checkbox" id="chkHasHeader">
+          <span>La primera fila de la tabla tiene encabezados</span>
+        </label>
+
+        <div class="mapping-grid">
+          <div class="field-group">
+            <label for="mapRefCol">Referencia a buscar * <span class="hint-tag">2.º cuadro</span></label>
+            <select id="mapRefCol" class="select-input"></select>
+          </div>
+          <div class="field-group">
+            <label for="mapCatCol">Categoría (ej. 23 - LEGGINS)</label>
+            <select id="mapCatCol" class="select-input"></select>
+          </div>
+          <div class="field-group">
+            <label for="mapDiscountCol">Descuento (%)</label>
+            <select id="mapDiscountCol" class="select-input"></select>
+          </div>
+          <div class="field-group">
+            <label for="mapEanCol">Código largo / EAN</label>
+            <select id="mapEanCol" class="select-input"></select>
+          </div>
+          <div class="field-group">
+            <label for="mapLineCol">Línea / Marca</label>
+            <select id="mapLineCol" class="select-input"></select>
+          </div>
+          <div class="field-group">
+            <label for="mapSublineCol">Sublínea / Colección</label>
+            <select id="mapSublineCol" class="select-input"></select>
+          </div>
+        </div>
+
+        <div id="previewTableWrap" class="preview-wrap">
+          <p class="muted-small" style="margin-bottom:6px">Vista previa (primeras 4 filas de datos):</p>
+          <div class="table-scroll">
+            <table id="previewTable" class="mini-table"></table>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="btnSaveSettings" class="btn btn-primary btn-block">Guardar y aplicar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+</body>
+</html>
